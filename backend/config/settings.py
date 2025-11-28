@@ -34,7 +34,7 @@ SHARED_APPS = (
     'corsheaders',
     'django_elasticsearch_dsl',
     'polymorphic',
-    'apps.lms', # Moved to SHARED_APPS for localhost dev
+    # apps.lms REMOVED - now in TENANT_APPS for isolation
 )
 
 TENANT_APPS = (
@@ -47,13 +47,8 @@ TENANT_APPS = (
     
     'rest_framework',
     
-    # Custom apps
-    'apps.lms', # Keep here if needed for tenants too, but usually one or other. 
-    # Actually, if it's in SHARED, it's available to all. 
-    # But django-tenants recommends keeping them separate.
-    # If I put it in SHARED, it will be in public schema.
-    # Tenants can access public schema tables if configured, but usually SHARED_APPS are for system-wide stuff.
-    # For this dev fix, putting it in SHARED is fine.
+    # Custom apps (tenant-specific)
+    'apps.lms',  # Courses, Modules, Lessons - isolated per tenant
     'apps.commerce',
     'apps.data',
     'apps.realtime',
