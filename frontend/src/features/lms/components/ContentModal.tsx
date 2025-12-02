@@ -65,19 +65,7 @@ export const ContentModal: React.FC<ContentModalProps> = ({
 
                 <div className="space-y-4">
                     {/* Course Selection */}
-                    <div className="space-y-2">
-                        <label className="text-sm font-bold text-slate-700">Hangi Ders İçin?</label>
-                        <select
-                            value={selectedCourseId}
-                            onChange={(e) => setSelectedCourseId(e.target.value)}
-                            className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500"
-                        >
-                            <option value="">Ders Seçiniz...</option>
-                            {courses.map(c => (
-                                <option key={c.id} value={c.id}>{c.title}</option>
-                            ))}
-                        </select>
-                    </div>
+                    {/* Course Selection Removed - Context is already set */}
 
                     {/* Module Selection */}
                     {selectedCourseId && (

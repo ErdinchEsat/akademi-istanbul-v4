@@ -192,8 +192,9 @@ const EducationManager: React.FC<EducationManagerProps> = ({ category: initialCa
             setCourses(prev => prev.map(c => c.id === updatedCourse.id ? updatedCourse : c));
             setEditingCourse(updatedCourse);
           }}
-          onAddContent={(moduleId) => {
+          onAddContent={(moduleId, courseId) => {
             setSelectedWeek(moduleId.toString());
+            if (courseId) setSelectedCourseId(courseId.toString());
             setModalContentType(activeCategory);
             setEditingLessonId(null); // CRITICAL: Must be null for CREATE
             setContentModalOpen(true);

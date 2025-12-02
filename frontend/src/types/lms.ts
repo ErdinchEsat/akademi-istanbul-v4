@@ -10,6 +10,7 @@ export interface Lesson {
     id: number;
     title: string;
     order: number;
+    module?: number;
     resourcetype: 'VideoLesson' | 'DocumentLesson' | 'QuizLesson' | 'HTMLLesson' | 'LiveLesson' | 'Assignment';
     is_preview?: boolean;
     // VideoLesson specific

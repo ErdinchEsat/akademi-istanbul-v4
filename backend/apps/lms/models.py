@@ -2,6 +2,7 @@ from django.db import models
 from django.contrib.auth import get_user_model
 from polymorphic.models import PolymorphicModel
 from django.utils.translation import gettext_lazy as _
+import uuid
 
 User = get_user_model()
 
@@ -10,6 +11,16 @@ class Category(models.Model):
     slug = models.SlugField(unique=True)
     parent = models.ForeignKey('self', on_delete=models.CASCADE, null=True, blank=True, related_name='children')
     icon = models.CharField(max_length=50, blank=True, help_text="Lucide icon name")
+    
+    # Tenant isolation for multi-academy support
+    tenant = models.ForeignKey(
+        'core.Client',
+        on_delete=models.CASCADE,
+        related_name='categories',
+        null=True,
+        blank=True,
+        help_text="Academy this category belongs to"
+    )
 
     class Meta:
         verbose_name_plural = "Categories"
@@ -18,19 +29,51 @@ class Category(models.Model):
         return self.name
 
 class Course(models.Model):
+    """
+    Course Model
+    Akademi Kuralları: Tenant isolation mandatory for all content
+    Each course belongs to a specific academy (tenant)
+    """
+    # Using auto ID like in database (not UUID - existing data is BigInt)
     title = models.CharField(max_length=200)
-    slug = models.SlugField(unique=True)
-    category = models.ForeignKey(Category, on_delete=models.SET_NULL, null=True, related_name='courses')
-    instructor = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name='courses_taught')
-    description = models.TextField()
-    image = models.ImageField(upload_to='course_images/', null=True, blank=True)
-    price = models.DecimalField(max_digits=10, decimal_places=2, default=0.00)
+    slug = models.SlugField(max_length=220, unique=True)
+    description = models.TextField(blank=True)
+    instructor = models.ForeignKey(
+        User, 
+        on_delete=models.SET_NULL,  # Don't delete course if instructor deleted
+        null=True,  # Allow null for migration
+        blank=True, 
+        related_name='courses_teaching'
+    )
+    category = models.ForeignKey(Category, on_delete=models.SET_NULL, null=True, blank=True, related_name='courses')
+    image = models.ImageField(upload_to='courses/', null=True, blank=True)
+    price = models.DecimalField(max_digits=10, decimal_places=2, default=0, help_text="Course price in TRY")
+    
+    # Tenant isolation - MANDATORY
+    tenant = models.ForeignKey(
+        'core.Client',
+        on_delete=models.CASCADE,
+        related_name='courses',
+        help_text="Academy this course belongs to"
+    )
+    
+    # Publishing
     is_published = models.BooleanField(default=False)
+    
+    # Timestamps
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    class Meta:
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['tenant', 'is_published']),
+            models.Index(fields=['tenant', 'instructor']),
+            models.Index(fields=['slug']),
+        ]
+
     def __str__(self):
-        return self.title
+        return f"{self.title} ({self.tenant.name})"
 
 class Module(models.Model):
     course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name='modules')

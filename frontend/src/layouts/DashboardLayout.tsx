@@ -26,6 +26,12 @@ const DashboardLayout: React.FC = () => {
     const location = useLocation();
     const navigate = useNavigate();
 
+    React.useEffect(() => {
+        if (!user && !loading) {
+            navigate('/');
+        }
+    }, [user, loading, navigate]);
+
     if (loading) {
         return (
             <div className="flex h-screen items-center justify-center bg-gray-50">
@@ -37,10 +43,7 @@ const DashboardLayout: React.FC = () => {
         );
     }
 
-    if (!user) {
-        navigate('/');
-        return null;
-    }
+    if (!user) return null;
 
     return (
         <div className="flex h-screen bg-gray-50 text-slate-800 overflow-hidden font-sans selection:bg-indigo-100 selection:text-indigo-900">

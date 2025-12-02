@@ -25,10 +25,10 @@ const QuizManager: React.FC = () => {
   const [courses, setCourses] = useState<Course[]>([]);
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
   const [loading, setLoading] = useState(true);
-  
+
   // Filter State
   const [filterCourse, setFilterCourse] = useState('all');
-  
+
   // Modal State
   const [isModalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -44,11 +44,25 @@ const QuizManager: React.FC = () => {
     fetchData();
   }, []);
 
+  const fetchCourses = async () => {
+    try {
+      const coursesResponse = await lmsService.getMyCourses();
+      // Fix: Extract array from paginated response
+      const coursesData = Array.isArray(coursesResponse)
+        ? coursesResponse
+        : (coursesResponse as any)?.results || [];
+      setCourses(coursesData);
+    } catch (error) {
+      console.error('Failed to fetch courses', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const fetchData = async () => {
     try {
-      const coursesData = await lmsService.getMyCourses();
-      setCourses(coursesData);
-      
+      await fetchCourses();
+
       // Mock data
       setQuizzes([
         {
@@ -83,7 +97,7 @@ const QuizManager: React.FC = () => {
     }
   };
 
-  const filteredQuizzes = quizzes.filter(q => 
+  const filteredQuizzes = quizzes.filter(q =>
     filterCourse === 'all' || q.course_id.toString() === filterCourse
   );
 
@@ -142,7 +156,7 @@ const QuizManager: React.FC = () => {
 
   const handleDelete = async (id: number) => {
     if (!confirm('Bu quiz\'i silmek istediğinizden emin misiniz?')) return;
-    
+
     try {
       await lmsService.deleteLesson(id);
       fetchData();
@@ -285,10 +299,10 @@ const QuizManager: React.FC = () => {
                       </button>
                     </div>
                   </div>
-                  
+
                   <h3 className="font-bold text-slate-800 mb-1">{quiz.title}</h3>
                   <p className="text-sm text-gray-500 mb-4">{quiz.course_name} • {quiz.module_name}</p>
-                  
+
                   <div className="grid grid-cols-2 gap-2 text-xs">
                     <div className="bg-white/50 rounded-lg p-2 text-center">
                       <div className="font-bold text-teal-600">{quiz.question_count}</div>

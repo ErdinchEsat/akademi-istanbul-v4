@@ -40,8 +40,8 @@ const ActivityChart: React.FC<ActivityChartProps> = React.memo(({ currentTenant 
                     <span className="text-xs font-medium text-green-600 bg-green-50 px-2 py-0.5 rounded-full">+2.5s Artış</span>
                 </div>
             </div>
-            <div className="h-64 w-full">
-                <ResponsiveContainer width="100%" height="100%">
+            <div className="h-64 w-full min-h-[250px]">
+                <ResponsiveContainer width="100%" height="100%" minHeight={250}>
                     <ReBarChart data={data} margin={{ top: 10, right: 0, left: -20, bottom: 0 }}>
                         <XAxis dataKey="name" axisLine={false} tickLine={false} fontSize={12} stroke="#94a3b8" dy={10} />
                         <Tooltip

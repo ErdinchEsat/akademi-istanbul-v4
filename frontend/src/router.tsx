@@ -49,6 +49,16 @@ const GrantApplications = React.lazy(() => import('./features/career/pages/Grant
 const StudentAnalytics = React.lazy(() => import('./features/career/pages/StudentAnalytics'));
 const SystemLogs = React.lazy(() => import('./features/core/pages/SystemLogs'));
 
+// Superadmin Panel Pages (NEW)
+const SuperadminLayout = React.lazy(() => import('./features/admin/components/SuperadminLayout'));
+const AdminDashboard = React.lazy(() => import('./features/admin/pages/Dashboard'));
+const Academies = React.lazy(() => import('./features/admin/pages/Academies'));
+const LiveClasses = React.lazy(() => import('./features/admin/pages/LiveClasses'));
+const AllLessons = React.lazy(() => import('./features/admin/pages/AllLessons'));
+const AdminUsers = React.lazy(() => import('./features/admin/pages/AdminUsers'));
+const TeacherManagement = React.lazy(() => import('./features/admin/pages/TeacherManagement'));
+const AuditLogs = React.lazy(() => import('./features/admin/pages/AuditLogs'));
+
 
 // Root Layout with AuthModal and RegisterModal
 const RootLayout = () => {
@@ -298,6 +308,20 @@ export const router = createBrowserRouter([
                     { path: 'ogretmen/odevler', element: <AssignmentManager /> },
                     { path: 'ogretmen/quizler', element: <QuizManager /> },
                     { path: 'ogretmen/sinavlar', element: <ExamManager /> },
+                ]
+            },
+            // Superadmin Panel Routes (Secure, Optimized)
+            {
+                path: '/admin',
+                element: <Suspense fallback={<PageLoader />}><SuperadminLayout /></Suspense>,
+                children: [
+                    { index: true, element: <Suspense fallback={<PageLoader />}><AdminDashboard /></Suspense> },
+                    { path: 'academies', element: <Suspense fallback={<PageLoader />}><Academies /></Suspense> },
+                    { path: 'live-classes', element: <Suspense fallback={<PageLoader />}><LiveClasses /></Suspense> },
+                    { path: 'lessons', element: <Suspense fallback={<PageLoader />}><AllLessons /></Suspense> },
+                    { path: 'users', element: <Suspense fallback={<PageLoader />}><AdminUsers /></Suspense> },
+                    { path: 'teacher-management', element: <Suspense fallback={<PageLoader />}><TeacherManagement /></Suspense> },
+                    { path: 'logs', element: <Suspense fallback={<PageLoader />}><AuditLogs /></Suspense> },
                 ]
             }
         ]

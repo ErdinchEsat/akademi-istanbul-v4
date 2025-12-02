@@ -25,11 +25,11 @@ const ExamManager: React.FC = () => {
   const [courses, setCourses] = useState<Course[]>([]);
   const [exams, setExams] = useState<Exam[]>([]);
   const [loading, setLoading] = useState(true);
-  
+
   // Filter State
   const [filterCourse, setFilterCourse] = useState('all');
   const [filterType, setFilterType] = useState<'all' | 'certificate' | 'regular'>('all');
-  
+
   // Modal State
   const [isModalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -47,11 +47,26 @@ const ExamManager: React.FC = () => {
     fetchData();
   }, []);
 
-  const fetchData = async () => {
+  const fetchCourses = async () => {
     try {
-      const coursesData = await lmsService.getMyCourses();
+      const coursesResponse = await lmsService.getMyCourses();
+      // Fix: Extract array from paginated response
+      const coursesData = Array.isArray(coursesResponse)
+        ? coursesResponse
+        : (coursesResponse as any)?.results || [];
       setCourses(coursesData);
-      
+    } catch (error) {
+      console.error('Failed to fetch courses', error);
+      return []; // Return empty array on error
+    }
+    return []; // Should not be reached if setCourses is successful, but for type safety
+  };
+
+  const fetchData = async () => {
+    setLoading(true);
+    try {
+      await fetchCourses(); // Fetch courses first
+
       // Mock data
       setExams([
         {
@@ -90,7 +105,7 @@ const ExamManager: React.FC = () => {
 
   const filteredExams = exams.filter(exam => {
     const matchesCourse = filterCourse === 'all' || exam.course_id.toString() === filterCourse;
-    const matchesType = filterType === 'all' || 
+    const matchesType = filterType === 'all' ||
       (filterType === 'certificate' && exam.is_certificate_exam) ||
       (filterType === 'regular' && !exam.is_certificate_exam);
     return matchesCourse && matchesType;
@@ -163,8 +178,8 @@ const ExamManager: React.FC = () => {
   };
 
   const formatDate = (isoString: string) => {
-    return new Date(isoString).toLocaleDateString('tr-TR', { 
-      day: 'numeric', 
+    return new Date(isoString).toLocaleDateString('tr-TR', {
+      day: 'numeric',
       month: 'long',
       year: 'numeric'
     });
@@ -286,7 +301,7 @@ const ExamManager: React.FC = () => {
                 <option key={c.id} value={c.id}>{c.title}</option>
               ))}
             </select>
-            
+
             <select
               value={filterType}
               onChange={(e) => setFilterType(e.target.value as 'all' | 'certificate' | 'regular')}
@@ -314,16 +329,16 @@ const ExamManager: React.FC = () => {
             filteredExams.map(exam => {
               const daysUntil = getDaysUntil(exam.exam_date);
               const past = isPast(exam.exam_date);
-              
+
               return (
                 <div key={exam.id} className="p-5 hover:bg-gray-50 transition-colors">
                   <div className="flex items-start justify-between gap-4">
                     <div className="flex items-start gap-4 flex-1">
                       <div className={clsx(
                         "p-3 rounded-xl",
-                        exam.is_certificate_exam 
+                        exam.is_certificate_exam
                           ? "bg-gradient-to-br from-amber-100 to-orange-100 text-amber-600"
-                          : past 
+                          : past
                             ? "bg-gray-100 text-gray-500"
                             : "bg-indigo-100 text-indigo-600"
                       )}>
@@ -354,7 +369,7 @@ const ExamManager: React.FC = () => {
                           )}
                         </div>
                         <p className="text-sm text-gray-500 mb-3">{exam.course_name}</p>
-                        
+
                         <div className="flex items-center gap-6 text-xs text-gray-500 flex-wrap">
                           <span className="flex items-center gap-1">
                             <Calendar className="w-3 h-3" />

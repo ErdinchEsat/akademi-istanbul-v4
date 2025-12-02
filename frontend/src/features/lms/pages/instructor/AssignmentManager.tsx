@@ -25,11 +25,11 @@ const AssignmentManager: React.FC = () => {
   const [courses, setCourses] = useState<Course[]>([]);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [loading, setLoading] = useState(true);
-  
+
   // Filter State
   const [filterCourse, setFilterCourse] = useState('all');
   const [filterStatus, setFilterStatus] = useState<'all' | 'active' | 'expired'>('all');
-  
+
   // Modal State
   const [isModalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -43,14 +43,32 @@ const AssignmentManager: React.FC = () => {
   });
 
   useEffect(() => {
-    fetchData();
+    const initFetch = async () => {
+      setLoading(true);
+      await Promise.all([
+        fetchCourses(),
+        fetchAssignments()
+      ]);
+      setLoading(false);
+    };
+    initFetch();
   }, []);
 
-  const fetchData = async () => {
+  const fetchCourses = async () => {
     try {
-      const coursesData = await lmsService.getMyCourses();
+      const coursesResponse = await lmsService.getMyCourses();
+      // Fix: Extract array from paginated response
+      const coursesData = Array.isArray(coursesResponse)
+        ? coursesResponse
+        : (coursesResponse as any)?.results || [];
       setCourses(coursesData);
-      
+    } catch (error) {
+      console.error('Failed to fetch courses', error);
+    }
+  };
+
+  const fetchAssignments = async () => {
+    try {
       // TODO: Fetch assignments from backend
       // For now, using mock data
       setAssignments([
@@ -90,7 +108,7 @@ const AssignmentManager: React.FC = () => {
 
   const filteredAssignments = assignments.filter(a => {
     const matchesCourse = filterCourse === 'all' || a.course_id.toString() === filterCourse;
-    const matchesStatus = filterStatus === 'all' || 
+    const matchesStatus = filterStatus === 'all' ||
       (filterStatus === 'active' && !isExpired(a.due_date)) ||
       (filterStatus === 'expired' && isExpired(a.due_date));
     return matchesCourse && matchesStatus;
@@ -146,7 +164,13 @@ const AssignmentManager: React.FC = () => {
       }
 
       setModalOpen(false);
-      fetchData();
+      // Refetch data after save
+      const initFetch = async () => {
+        setLoading(true);
+        await Promise.all([fetchCourses(), fetchAssignments()]);
+        setLoading(false);
+      };
+      await initFetch();
     } catch (error) {
       console.error('Failed to save assignment', error);
     }
@@ -154,10 +178,16 @@ const AssignmentManager: React.FC = () => {
 
   const handleDelete = async (id: number) => {
     if (!confirm('Bu ödevi silmek istediğinizden emin misiniz?')) return;
-    
+
     try {
       await lmsService.deleteLesson(id);
-      fetchData();
+      // Refetch data after delete
+      const initFetch = async () => {
+        setLoading(true);
+        await Promise.all([fetchCourses(), fetchAssignments()]);
+        setLoading(false);
+      };
+      await initFetch();
     } catch (error) {
       console.error('Failed to delete assignment', error);
     }
@@ -166,8 +196,8 @@ const AssignmentManager: React.FC = () => {
   const selectedCourse = courses.find(c => c.id.toString() === formData.course_id);
 
   const formatDate = (isoString: string) => {
-    return new Date(isoString).toLocaleDateString('tr-TR', { 
-      day: 'numeric', 
+    return new Date(isoString).toLocaleDateString('tr-TR', {
+      day: 'numeric',
       month: 'long',
       year: 'numeric'
     });
@@ -274,7 +304,7 @@ const AssignmentManager: React.FC = () => {
                 <option key={c.id} value={c.id}>{c.title}</option>
               ))}
             </select>
-            
+
             <select
               value={filterStatus}
               onChange={(e) => setFilterStatus(e.target.value as 'all' | 'active' | 'expired')}
@@ -302,7 +332,7 @@ const AssignmentManager: React.FC = () => {
             filteredAssignments.map(assignment => {
               const daysRemaining = getDaysRemaining(assignment.due_date);
               const expired = isExpired(assignment.due_date);
-              
+
               return (
                 <div key={assignment.id} className="p-5 hover:bg-gray-50 transition-colors">
                   <div className="flex items-start justify-between gap-4">

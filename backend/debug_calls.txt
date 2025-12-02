@@ -1,0 +1,1 @@
+['course_videos/raw/video_Y82661t.mp4', 'courses/test_image_wGclsVv.jpg']

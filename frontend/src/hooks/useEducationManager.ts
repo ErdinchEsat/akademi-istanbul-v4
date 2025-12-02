@@ -1,8 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { lmsService } from '../services/lmsService';
 import { Course, Category } from '../types/lms';
 import { EducationCategory } from '../features/lms/pages/MyEducation';
+import { useTenant } from '../contexts/TenantContext';
 
 
 interface UseEducationManagerProps {
@@ -11,6 +12,7 @@ interface UseEducationManagerProps {
 
 export const useEducationManager = ({ initialCategory }: UseEducationManagerProps) => {
     const navigate = useNavigate();
+    const { currentTenant } = useTenant();
 
     // Normalize category: "ebooks" (legacy) -> "documents" (new)
     const normalizeCategory = (cat: string): EducationCategory => {
@@ -43,26 +45,44 @@ export const useEducationManager = ({ initialCategory }: UseEducationManagerProp
         setActiveCategory(normalizeCategory(initialCategory));
     }, [initialCategory]);
 
-    // Fetch data on mount
-    useEffect(() => {
-        fetchData();
-    }, []);
+    // Old useEffect removed to prevent duplicate fetching
+    // The new useEffect at the bottom handles this via [fetchData] dependency
 
     // API: Fetch courses and categories
-    const fetchData = async () => {
+    const fetchData = useCallback(async () => {
+        if (!currentTenant?.id) return;
+
         try {
-            const [coursesData, categoriesData] = await Promise.all([
-                lmsService.getMyCourses(),
-                lmsService.getCategories()
+            setLoading(true);
+            console.log(`📡 Fetching data for Tenant: ${currentTenant.id}`);
+
+            const [categoriesResponse, coursesResponse] = await Promise.all([
+                lmsService.getCategories(),
+                lmsService.getMyCourses()
             ]);
-            setCourses(coursesData);
+
+            // Fix: Extract arrays from paginated responses
+            const categoriesData = Array.isArray(categoriesResponse)
+                ? categoriesResponse
+                : (categoriesResponse as any)?.results || [];
+            const coursesData = Array.isArray(coursesResponse)
+                ? coursesResponse
+                : (coursesResponse as any)?.results || [];
+
             setCategories(categoriesData);
-        } catch (error) {
-            console.error('Failed to fetch data', error);
+            setCourses(coursesData);
+            console.log('📦 Fetched Courses:', coursesData.length);
+        } catch (err: any) {
+            console.error('Failed to fetch data', err);
         } finally {
             setLoading(false);
         }
-    };
+    }, [currentTenant?.id]);
+
+    // Fetch data on mount and when tenant changes
+    useEffect(() => {
+        fetchData();
+    }, [fetchData]);
 
     // API: Create or Update Content
     const handleContentSubmit = async () => {

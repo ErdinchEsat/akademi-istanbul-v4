@@ -20,7 +20,10 @@ const AuthModal: React.FC<AuthModalProps> = ({ onClose, onLogin }) => {
     setLoading(true);
 
     try {
+      console.log('🚀 Login Attempt:', JSON.stringify({ username, password: '***' }));
       const response = await api.post('/token/', { username, password });
+      console.log('✅ Login Success. Token received:', response.data.access ? 'Yes' : 'No');
+
       localStorage.setItem('token', response.data.access);
       localStorage.setItem('refresh_token', response.data.refresh);
 

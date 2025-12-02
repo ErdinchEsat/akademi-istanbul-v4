@@ -3,6 +3,21 @@ import subprocess
 from celery import shared_task
 from django.conf import settings
 from .models import VideoLesson
+from .utils.media_cleanup import delete_file_by_key, delete_directory_by_key
+
+@shared_task
+def cleanup_media_files_task(file_keys=None, dir_keys=None):
+    """
+    Background task to delete files and directories by key/prefix.
+    """
+    if file_keys:
+        for key in file_keys:
+            delete_file_by_key(key)
+    
+    if dir_keys:
+        for key in dir_keys:
+            delete_directory_by_key(key)
+
 
 @shared_task
 def transcode_video_task(lesson_id):

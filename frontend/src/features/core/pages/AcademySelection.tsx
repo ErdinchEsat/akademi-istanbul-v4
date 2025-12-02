@@ -1,28 +1,29 @@
 import React, { useState } from 'react';
-import { Building2, Briefcase, ArrowRight, GraduationCap, Globe, Zap, Search, Filter, X, Ticket } from 'lucide-react';
-import { MOCK_TENANTS } from '@/utils/constants';
-import { Tenant, User } from '@/types';
+import { useNavigate } from 'react-router-dom';
+import { Building2, Briefcase, ArrowRight, GraduationCap, Globe, Search, Ticket, Loader2, AlertCircle } from 'lucide-react';
+import { User } from '@/types';
 import clsx from 'clsx';
+import { MainOrganizationCard } from '../components/MainOrganizationCard';
+import { useAcademies } from '@/hooks/useAcademies';
 
 interface AcademySelectionProps {
   user: User;
-  onSelectTenant: (tenant: Tenant) => void;
+  onSelectTenant: (tenant: any) => void;
   onSelectCareerCenter: () => void;
 }
 
 const AcademySelection: React.FC<AcademySelectionProps> = ({ user, onSelectTenant, onSelectCareerCenter }) => {
+  const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedLetter, setSelectedLetter] = useState<string | null>(null);
   const [activationCode, setActivationCode] = useState('');
 
-  const alphabet = "ABCÇDEFGĞHIİJKLMNOÖPRSŞTUÜVYZ".split("");
+  // Fetch academies from API (Akademi Kuralları: Service Layer)
+  const { academies, loading, error } = useAcademies();
 
-  const filteredTenants = MOCK_TENANTS.filter(tenant => {
-    const matchesSearch = tenant.name.toLowerCase().includes(searchQuery.toLowerCase());
-    // Basic letter filtering - in a real app, might need more robust locale comparison
-    const matchesLetter = selectedLetter ? tenant.name.toLocaleUpperCase('tr-TR').startsWith(selectedLetter) : true;
-    return matchesSearch && matchesLetter;
-  });
+  // Filter academies based on search
+  const filteredAcademies = academies.filter(academy =>
+    academy.name.toLowerCase().includes(searchQuery.toLowerCase())
+  );
 
   const handleActivate = async () => {
     if (!activationCode.trim()) {
@@ -31,12 +32,9 @@ const AcademySelection: React.FC<AcademySelectionProps> = ({ user, onSelectTenan
     }
 
     try {
-      // TODO: API call to validate and apply activation code
-      // For now, simulate an API call
-      await new Promise(resolve => setTimeout(resolve, 1000)); // Simulate network delay
-      if (activationCode === 'VALIDCODE') { // Example valid code
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      if (activationCode === 'VALIDCODE') {
         alert('Aktivasyon başarılı!');
-        // After successful activation, could show a success message or redirect
       } else {
         throw new Error('Invalid code');
       }
@@ -45,19 +43,36 @@ const AcademySelection: React.FC<AcademySelectionProps> = ({ user, onSelectTenan
     }
   };
 
+  const handleMainOrgClick = () => {
+    console.log('🖱️ Main Organization Clicked! Selecting Tenant 1 (Akademi İstanbul)');
+
+    // FORCE UPDATE LocalStorage immediately
+    localStorage.setItem('selectedTenantId', '1');
+
+    // Explicitly set tenant to 1 (Akademi İstanbul / Public Tenant)
+    onSelectTenant({ id: 1, name: 'Akademi İstanbul', color: 'indigo', logo: '/logo.png', type: 'main' });
+  };
+
   return (
-    <div className="min-h-screen bg-slate-50 p-8">
-      <div className="max-w-5xl mx-auto space-y-12">
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-indigo-50/30 to-slate-50 p-4 md:p-8">
+      <div className="max-w-7xl mx-auto space-y-10">
 
         {/* Header */}
         <div className="text-center space-y-4 animate-in slide-in-from-top-10 duration-500">
           <div className="inline-flex items-center justify-center p-3 bg-indigo-100 rounded-2xl mb-4">
             <GraduationCap className="w-10 h-10 text-indigo-600" />
           </div>
-          <h1 className="text-4xl font-extrabold text-slate-900">Hoş Geldiniz, {user.name.split(' ')[0]}!</h1>
-          <p className="text-xl text-slate-500 max-w-2xl mx-auto">
-            Bugün hangi alanda gelişmek istersiniz? Kayıtlı olduğunuz akademiyi seçin veya kariyer fırsatlarını inceleyin.
+          <h1 className="text-4xl md:text-5xl font-extrabold text-slate-900">
+            Hoş Geldiniz, {user.name.split(' ')[0]}!
+          </h1>
+          <p className="text-xl text-slate-600 max-w-3xl mx-auto">
+            Akademi İstanbul platformuna erişin veya ilçe akademinizi seçin
           </p>
+        </div>
+
+        {/* Main Organization Section */}
+        <div className="mb-10">
+          <MainOrganizationCard onClick={handleMainOrgClick} />
         </div>
 
         {/* Activation Code Section */}
@@ -101,79 +116,86 @@ const AcademySelection: React.FC<AcademySelectionProps> = ({ user, onSelectTenan
               <Building2 className="w-4 h-4" /> Akademilerim
             </div>
 
-            {/* Search and Filter */}
-            <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+            {/* Search */}
+            <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
                 <input
                   type="text"
-                  placeholder="Akademi ara..."
+                  placeholder="İlçe akademisi ara..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none transition-all"
                 />
               </div>
-
-              <div className="flex flex-wrap gap-1 justify-center">
-                <button
-                  onClick={() => setSelectedLetter(null)}
-                  className={clsx(
-                    "w-8 h-8 rounded-lg text-xs font-bold transition-all",
-                    selectedLetter === null ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-500 hover:bg-slate-200"
-                  )}
-                >
-                  Tümü
-                </button>
-                {alphabet.map(letter => (
-                  <button
-                    key={letter}
-                    onClick={() => setSelectedLetter(letter === selectedLetter ? null : letter)}
-                    className={clsx(
-                      "w-8 h-8 rounded-lg text-xs font-bold transition-all",
-                      selectedLetter === letter ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-500 hover:bg-slate-200"
-                    )}
-                  >
-                    {letter}
-                  </button>
-                ))}
-              </div>
             </div>
 
             <div className="grid gap-4">
-              {filteredTenants.length > 0 ? (
-                filteredTenants.map((tenant, idx) => (
+              {/* Loading State */}
+              {loading && (
+                <div className="flex flex-col items-center justify-center py-12 bg-white rounded-2xl">
+                  <Loader2 className="w-12 h-12 text-indigo-600 animate-spin mb-4" />
+                  <p className="text-slate-600 font-medium">Akademiler yükleniyor...</p>
+                </div>
+              )}
+
+              {/* Error State */}
+              {error && (
+                <div className="flex flex-col items-center justify-center py-12 bg-red-50 rounded-2xl border border-red-200">
+                  <AlertCircle className="w-12 h-12 text-red-600 mb-4" />
+                  <p className="text-red-800 font-medium mb-2">Akademiler yüklenemedi</p>
+                  <p className="text-red-600 text-sm">{error}</p>
+                </div>
+              )}
+
+              {/* Academy List */}
+              {!loading && !error && filteredAcademies.length > 0 && (
+                filteredAcademies.map((academy) => (
                   <button
-                    key={tenant.id}
-                    onClick={() => onSelectTenant(tenant)}
+                    key={academy.id}
+                    onClick={() => onSelectTenant({ id: academy.id.toString(), name: academy.name })}
                     className="group relative bg-white p-6 rounded-2xl border border-gray-200 shadow-sm hover:shadow-xl hover:border-indigo-300 transition-all text-left overflow-hidden"
                   >
-                    <div className={clsx("absolute top-0 left-0 w-1 h-full transition-colors", `bg-${tenant.color}-500`)}></div>
+                    <div className="absolute top-0 left-0 w-1 h-full bg-indigo-500 transition-all"></div>
                     <div className="flex items-center justify-between relative z-10">
                       <div className="flex items-center gap-4">
-                        <img src={tenant.logo} alt={tenant.name} className="w-16 h-16 rounded-xl object-cover shadow-sm border border-gray-100 group-hover:scale-105 transition-transform" />
+                        <div className="w-16 h-16 rounded-xl bg-gradient-to-br from-indigo-100 to-purple-100 flex items-center justify-center shadow-sm border border-indigo-200 group-hover:scale-105 transition-transform">
+                          <Building2 className="w-8 h-8 text-indigo-600" />
+                        </div>
                         <div>
-                          <h3 className="font-bold text-lg text-slate-900 group-hover:text-indigo-700 transition-colors">{tenant.name}</h3>
-                          <p className="text-sm text-slate-500">{tenant.type === 'Municipality' ? 'Belediye Akademisi' : 'Kurumsal Eğitim'}</p>
+                          <h3 className="font-bold text-lg text-slate-900 group-hover:text-indigo-700 transition-colors">{academy.name}</h3>
+                          <p className="text-sm text-slate-500">İlçe Akademisi</p>
+                          {academy.studentCount !== undefined && (
+                            <p className="text-xs text-slate-400 mt-1">
+                              {academy.studentCount} öğrenci · {academy.teacherCount || 0} eğitmen
+                            </p>
+                          )}
                         </div>
                       </div>
                       <div className="w-10 h-10 rounded-full bg-gray-50 flex items-center justify-center group-hover:bg-indigo-600 group-hover:text-white transition-all">
                         <ArrowRight className="w-5 h-5" />
                       </div>
                     </div>
-                    {/* Background Decoration */}
-                    <div className={clsx("absolute -bottom-10 -right-10 w-32 h-32 rounded-full opacity-10 transition-transform group-hover:scale-150", `bg-${tenant.color}-500`)}></div>
+                    <div className="absolute -bottom-10 -right-10 w-32 h-32 rounded-full bg-indigo-500 opacity-10 transition-transform group-hover:scale-150"></div>
                   </button>
                 ))
-              ) : (
+              )}
+
+              {/* Empty State */}
+              {!loading && !error && filteredAcademies.length === 0 && (
                 <div className="text-center py-8 text-slate-500 bg-white rounded-2xl border border-dashed border-slate-300">
                   <p>Aradığınız kriterlere uygun akademi bulunamadı.</p>
-                  <button onClick={() => { setSearchQuery(''); setSelectedLetter(null); }} className="text-indigo-600 font-bold mt-2 hover:underline">Filtreleri Temizle</button>
+                  <button onClick={() => setSearchQuery('')} className="text-indigo-600 font-bold mt-2 hover:underline">Aramayı Temizle</button>
+                  {/* Add New Academy Card */}
+                  <button
+                    onClick={() => navigate('/admin/academies')}
+                    className="group border-2 border-dashed border-gray-300 p-6 rounded-2xl text-center hover:border-indigo-400 hover:bg-indigo-50 transition-all flex flex-col items-center justify-center gap-2 text-slate-400 hover:text-indigo-600"
+                  >
+                    <Globe className="w-6 h-6" />
+                    <span className="font-medium">Yeni Akademi Ekle</span>
+                  </button>
                 </div>
               )}
-              <button className="group border-2 border-dashed border-gray-300 p-6 rounded-2xl text-center hover:border-indigo-400 hover:bg-indigo-50 transition-all flex flex-col items-center justify-center gap-2 text-slate-400 hover:text-indigo-600">
-                <Globe className="w-6 h-6" />
-                <span className="font-medium">Yeni Akademi Ekle</span>
-              </button>
             </div>
           </div>
 

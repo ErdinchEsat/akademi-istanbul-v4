@@ -24,7 +24,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         return;
       }
 
-      const response = await api.get('/users/me/');
+      const response = await api.get('/auth/users/me/');
       const userData = response.data;
 
       // Map backend response to frontend User type
@@ -32,9 +32,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         id: userData.id,
         name: (userData.first_name || userData.last_name) ? `${userData.first_name} ${userData.last_name}`.trim() : userData.username,
         role: userData.role as UserRole,
-        avatar: 'https://ui-avatars.com/api/?name=' + ((userData.first_name || userData.last_name) ? `${userData.first_name}+${userData.last_name}` : userData.username), // Default avatar
+        avatar: 'https://ui-avatars.com/api/?name=' + ((userData.first_name || userData.last_name) ? `${userData.first_name}+${userData.last_name}` : userData.username),
         email: userData.email,
-        tenantId: userData.tenant, // Assuming tenant ID is returned
+        tenantId: userData.tenant,
       };
 
       setUser(mappedUser);

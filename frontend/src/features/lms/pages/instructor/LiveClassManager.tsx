@@ -23,12 +23,12 @@ const LiveClassManager: React.FC = () => {
   // Calendar State
   const [currentDate, setCurrentDate] = useState(new Date());
   const [viewMode, setViewMode] = useState<'week' | 'month'>('week');
-  
+
   // Data State
   const [courses, setCourses] = useState<Course[]>([]);
   const [liveClasses, setLiveClasses] = useState<LiveClass[]>([]);
   const [loading, setLoading] = useState(true);
-  
+
   // Modal State
   const [isModalOpen, setModalOpen] = useState(false);
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
@@ -48,9 +48,13 @@ const LiveClassManager: React.FC = () => {
 
   const fetchData = async () => {
     try {
-      const coursesData = await lmsService.getMyCourses();
+      const coursesResponse = await lmsService.getMyCourses();
+      // Fix: Extract array from paginated response
+      const coursesData = Array.isArray(coursesResponse)
+        ? coursesResponse
+        : (coursesResponse as any)?.results || [];
       setCourses(coursesData);
-      
+
       // TODO: Fetch live classes from backend
       // For now, using mock data
       setLiveClasses([
@@ -81,19 +85,19 @@ const LiveClassManager: React.FC = () => {
     const lastDay = new Date(year, month + 1, 0);
     const daysInMonth = lastDay.getDate();
     const startingDay = firstDay.getDay();
-    
+
     const days: (Date | null)[] = [];
-    
+
     // Add empty slots for days before the first day
     for (let i = 0; i < startingDay; i++) {
       days.push(null);
     }
-    
+
     // Add all days of the month
     for (let i = 1; i <= daysInMonth; i++) {
       days.push(new Date(year, month, i));
     }
-    
+
     return days;
   };
 
@@ -101,7 +105,7 @@ const LiveClassManager: React.FC = () => {
     const startOfWeek = new Date(date);
     const day = startOfWeek.getDay();
     startOfWeek.setDate(startOfWeek.getDate() - day);
-    
+
     const days: Date[] = [];
     for (let i = 0; i < 7; i++) {
       const d = new Date(startOfWeek);
@@ -152,7 +156,7 @@ const LiveClassManager: React.FC = () => {
 
     try {
       const startTime = new Date(`${formData.date}T${formData.time}`);
-      
+
       await lmsService.createLesson(Number(formData.module_id), {
         resourcetype: 'LiveLesson',
         title: formData.title,
@@ -246,14 +250,14 @@ const LiveClassManager: React.FC = () => {
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
-          
+
           <h2 className="text-lg font-bold text-slate-800">
-            {viewMode === 'week' 
+            {viewMode === 'week'
               ? `${getWeekDays(currentDate)[0].getDate()} - ${getWeekDays(currentDate)[6].getDate()} ${monthNames[currentDate.getMonth()]} ${currentDate.getFullYear()}`
               : `${monthNames[currentDate.getMonth()]} ${currentDate.getFullYear()}`
             }
           </h2>
-          
+
           <button
             onClick={() => navigateCalendar('next')}
             className="p-2 hover:bg-gray-200 rounded-lg transition-colors"
@@ -279,7 +283,7 @@ const LiveClassManager: React.FC = () => {
                   </div>
                 </div>
               ))}
-              
+
               {/* Day Content */}
               {getWeekDays(currentDate).map((day, idx) => {
                 const classes = getClassesForDate(day);
@@ -289,8 +293,8 @@ const LiveClassManager: React.FC = () => {
                     onClick={() => openAddModal(day)}
                     className={clsx(
                       "min-h-[200px] p-2 rounded-xl border-2 border-dashed cursor-pointer transition-all",
-                      isToday(day) 
-                        ? "bg-red-50/50 border-red-200 hover:border-red-300" 
+                      isToday(day)
+                        ? "bg-red-50/50 border-red-200 hover:border-red-300"
                         : "bg-gray-50/50 border-gray-200 hover:border-indigo-300 hover:bg-indigo-50/30"
                     )}
                   >
@@ -325,13 +329,13 @@ const LiveClassManager: React.FC = () => {
                   {day}
                 </div>
               ))}
-              
+
               {/* Calendar Days */}
               {getDaysInMonth(currentDate).map((day, idx) => {
                 if (!day) {
                   return <div key={idx} className="aspect-square" />;
                 }
-                
+
                 const classes = getClassesForDate(day);
                 return (
                   <div
@@ -371,7 +375,7 @@ const LiveClassManager: React.FC = () => {
           <CalendarIcon className="w-5 h-5 text-red-500" />
           Yaklaşan Canlı Dersler
         </h3>
-        
+
         {liveClasses.length === 0 ? (
           <div className="text-center py-8 text-gray-400">
             <MonitorPlay className="w-12 h-12 mx-auto mb-3 opacity-30" />

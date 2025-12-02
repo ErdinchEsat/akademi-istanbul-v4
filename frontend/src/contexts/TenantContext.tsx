@@ -11,8 +11,23 @@ const TenantContext = createContext<TenantContextType | undefined>(undefined);
 export const TenantProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
     const [currentTenant, setCurrentTenant] = useState<Tenant | null>(null);
 
+    // Restore tenant from localStorage on mount
+    React.useEffect(() => {
+        const storedTenantId = localStorage.getItem('selectedTenantId');
+        if (storedTenantId) {
+            // We only have the ID, so we set a minimal tenant object
+            // Ideally we should fetch the full tenant details, but for now this suffices for context
+            setCurrentTenant({ id: parseInt(storedTenantId), name: 'Loading...', domain: '', schema_name: '' } as Tenant);
+        }
+    }, []);
+
     const setTenant = (tenant: Tenant | null) => {
         setCurrentTenant(tenant);
+        if (tenant) {
+            localStorage.setItem('selectedTenantId', tenant.id.toString());
+        } else {
+            localStorage.removeItem('selectedTenantId');
+        }
     };
 
     return (

@@ -7,8 +7,8 @@ class CategorySerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Category
-        fields = ['id', 'name', 'slug', 'icon', 'children']
-        read_only_fields = ['slug']
+        fields = ['id', 'name', 'slug', 'icon', 'children', 'tenant']
+        read_only_fields = ['slug', 'tenant']
 
     def get_children(self, obj):
         if obj.children.exists():
@@ -138,5 +138,5 @@ class CourseSerializer(serializers.ModelSerializer):
     class Meta:
         model = Course
         fields = ['id', 'title', 'slug', 'category', 'category_name', 'instructor', 'instructor_name', 
-                  'description', 'image', 'price', 'is_published', 'created_at', 'modules']
-        read_only_fields = ['slug']
+                  'description', 'image', 'is_published', 'created_at', 'modules', 'tenant']
+        read_only_fields = ['slug', 'tenant']

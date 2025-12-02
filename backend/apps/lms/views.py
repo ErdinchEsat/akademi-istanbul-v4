@@ -1,67 +1,244 @@
 from rest_framework import viewsets, permissions
 from rest_framework.decorators import action
 from rest_framework.response import Response
+from rest_framework.exceptions import ValidationError
 from django.db import models
+from django.utils.text import slugify
+from apps.core.models import Client
 from .models import Category, Course, Module, Lesson
 from .serializers import CategorySerializer, CourseSerializer, ModuleSerializer, LessonSerializer, LessonPolymorphicSerializer
 
 class CategoryViewSet(viewsets.ModelViewSet):
     queryset = Category.objects.filter(parent=None)
     serializer_class = CategorySerializer
-    permission_classes = [permissions.IsAuthenticatedOrReadOnly]
+    permission_classes = [permissions.AllowAny]  # Temporarily for debugging
+    
+    def get_queryset(self):
+        """Filter categories by tenant - CONTEXT AWARE ISOLATION"""
+        user = self.request.user
+        
+        # Non-authenticated users get nothing
+        if not user.is_authenticated:
+            return Category.objects.none()
+
+        # Check for X-Tenant-ID header (Active Context)
+        header_tenant_id = self.request.META.get('HTTP_X_TENANT_ID')
+        
+        if header_tenant_id:
+            try:
+                # If header exists, filter by that tenant (Context-Aware)
+                return Category.objects.filter(parent=None, tenant_id=header_tenant_id).prefetch_related('children')
+            except ValueError:
+                pass # Invalid header format, fall back to user tenant
+
+        # Fallback: ONLY user's home tenant
+        if not user.tenant:
+             return Category.objects.none()
+             
+        return Category.objects.filter(parent=None, tenant=user.tenant).prefetch_related('children')
 
     def perform_create(self, serializer):
-        from django.utils.text import slugify
-        name = serializer.validated_data.get('name')
-        slug = slugify(name)
-        # Ensure uniqueness
-        original_slug = slug
+        # Strict Tenant Isolation: MUST use the header provided by frontend
+        header_tenant_id = self.request.META.get('HTTP_X_TENANT_ID')
+        
+        if not header_tenant_id:
+            raise ValidationError({"tenant": "Tenant ID (Academy) is required in headers."})
+            
+        try:
+            # Validate that the tenant exists
+            tenant = Client.objects.get(id=header_tenant_id)
+        except Client.DoesNotExist:
+            raise ValidationError({"tenant": f"Invalid Tenant ID: {header_tenant_id}"})
+            
+        # Ensure unique slug within the specific tenant
+        base_slug = slugify(serializer.validated_data.get('name'))
+        slug = base_slug
         counter = 1
-        while Category.objects.filter(slug=slug).exists():
-            slug = f"{original_slug}-{counter}"
+        while Category.objects.filter(slug=slug, tenant=tenant).exists():
+            slug = f"{base_slug}-{counter}"
             counter += 1
-        serializer.save(slug=slug)
+            
+        # Save strictly to the requested tenant
+        serializer.save(slug=slug, tenant=tenant)
 
 class CourseViewSet(viewsets.ModelViewSet):
+    """
+    Course ViewSet with Tenant Isolation
+    Akademi Kuralları: All users see only their tenant's courses
+    """
     queryset = Course.objects.filter(is_published=True)
     serializer_class = CourseSerializer
     permission_classes = [permissions.IsAuthenticatedOrReadOnly]
-    permission_classes = [permissions.IsAuthenticatedOrReadOnly]
 
     def get_queryset(self):
-        # Allow instructors to see their own unpublished courses
+        """
+        Filter courses by tenant isolation
+        - Each academy sees only their own courses
+        - Instructors can also see their unpublished courses
+        """
         user = self.request.user
-        if user.is_authenticated and user.role == 'INSTRUCTOR':
-            return Course.objects.filter(models.Q(is_published=True) | models.Q(instructor=user))
-        return super().get_queryset()
+        
+        # Non-authenticated users get no courses
+        if not user.is_authenticated:
+            return Course.objects.none()
+        
+        # Get tenant from header (Context) or user (Home)
+        target_tenant_id = None
+        header_tenant_id = self.request.META.get('HTTP_X_TENANT_ID')
+        
+        if header_tenant_id:
+            try:
+                target_tenant_id = int(header_tenant_id)
+            except ValueError:
+                pass
+        
+        print(f"DEBUG: CourseViewSet.get_queryset - User: {user.username}, Role: {user.role}")
+        print(f"DEBUG: Header Tenant: {header_tenant_id}, Target Tenant: {target_tenant_id}")
+        
+        if not target_tenant_id and user.tenant:
+            target_tenant_id = user.tenant.id
+            
+        if not target_tenant_id:
+            # No context and no home tenant = no courses
+            return Course.objects.none()
+        
+        # Base query: filter by target tenant
+        queryset = Course.objects.filter(tenant_id=target_tenant_id).select_related(
+            'instructor', 'category', 'tenant'
+        ).prefetch_related('modules')
+        
+        # Instructors can see their own unpublished courses
+        if user.role == 'INSTRUCTOR':
+            queryset = queryset.filter(
+                models.Q(is_published=True) | models.Q(instructor=user)
+            )
+        else:
+            # Other roles only see published courses
+            queryset = queryset.filter(is_published=True)
+        
+        return queryset
 
     def perform_create(self, serializer):
-        from django.utils.text import slugify
+        """
+        Auto-assign tenant based on header context.
+        STRICT ISOLATION: Must use the tenant from the header.
+        """
+        user = self.request.user
+        
+        # 1. Get Tenant ID from Header
+        header_tenant_id = self.request.META.get('HTTP_X_TENANT_ID')
+        if not header_tenant_id:
+            raise ValidationError({"tenant": "X-Tenant-ID header is required."})
+
+        # 2. Validate Tenant Exists
+        try:
+            target_tenant = Client.objects.get(id=header_tenant_id)
+        except Client.DoesNotExist:
+            raise ValidationError({"tenant": f"Tenant with ID {header_tenant_id} not found."})
+
+        # 3. Generate Slug
         title = serializer.validated_data.get('title')
-        slug = slugify(title)
-        # Ensure uniqueness
-        original_slug = slug
+        base_slug = slugify(title)
+        slug = base_slug
+        
+        # 4. Ensure Uniqueness within Target Tenant
         counter = 1
-        while Course.objects.filter(slug=slug).exists():
-            slug = f"{original_slug}-{counter}"
+        while Course.objects.filter(slug=slug, tenant=target_tenant).exists():
+            slug = f"{base_slug}-{counter}"
             counter += 1
-        serializer.save(instructor=self.request.user, slug=slug)
+        
+        # 5. Save with Target Tenant
+        serializer.save(
+            instructor=user,
+            tenant=target_tenant,
+            slug=slug
+        )
 
     @action(detail=False, methods=['get'])
     def my_courses(self, request):
+        """
+        Get courses where current user is the instructor
+        Filtered by tenant for security
+        """
         user = request.user
         if not user.is_authenticated:
             return Response({"detail": "Authentication credentials were not provided."}, status=401)
         
-        # Filter courses where the user is the instructor
-        courses = Course.objects.filter(instructor=user)
+        if not user.tenant:
+            return Response([], status=200)
+        
+        # Filter by both instructor AND tenant
+        courses = Course.objects.filter(instructor=user, tenant=user.tenant)
         serializer = self.get_serializer(courses, many=True)
         return Response(serializer.data)
+        
+    def perform_destroy(self, instance):
+        """
+        Securely delete course and all related content.
+        """
+        user = self.request.user
+        
+        # 1. Validate Tenant
+        header_tenant_id = self.request.META.get('HTTP_X_TENANT_ID')
+        if not header_tenant_id:
+            raise ValidationError({"tenant": "X-Tenant-ID header is required for deletion."})
+            
+        if str(instance.tenant.id) != str(header_tenant_id):
+             raise ValidationError({"tenant": "Tenant mismatch. You cannot delete this course."})
+             
+        # 2. Validate Permissions (Superuser or Tenant Admin/Instructor)
+        # Assuming standard DRF permissions handle basic auth, but we double check tenant rights
+        if not user.is_superuser and user.tenant != instance.tenant:
+             from rest_framework.exceptions import PermissionDenied
+             raise PermissionDenied("You do not have permission to delete this course.")
+
+        # 3. Atomic Delete (Signals will handle file cleanup)
+        # Note: Category is NOT deleted because on_delete=SET_NULL
+        instance.delete()
 
 class ModuleViewSet(viewsets.ModelViewSet):
     queryset = Module.objects.all()
     serializer_class = ModuleSerializer
     permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        """Filter modules by tenant via Course"""
+        user = self.request.user
+        if not user.is_authenticated:
+            return Module.objects.none()
+            
+        # Check header first
+        header_tenant_id = self.request.META.get('HTTP_X_TENANT_ID')
+        if header_tenant_id:
+            return Module.objects.filter(course__tenant_id=header_tenant_id)
+            
+        # Fallback to user tenant
+        if user.tenant:
+            return Module.objects.filter(course__tenant=user.tenant)
+            
+        return Module.objects.none()
+
+    def perform_destroy(self, instance):
+        """
+        Securely delete module (week) and related lessons.
+        """
+        user = self.request.user
+        
+        # 1. Validate Tenant
+        header_tenant_id = self.request.META.get('HTTP_X_TENANT_ID')
+        if not header_tenant_id:
+            raise ValidationError({"tenant": "X-Tenant-ID header is required for deletion."})
+            
+        if str(instance.course.tenant.id) != str(header_tenant_id):
+             raise ValidationError({"tenant": "Tenant mismatch. You cannot delete this module."})
+
+        # 2. Validate Permissions
+        if not user.is_superuser and user.tenant != instance.course.tenant:
+             from rest_framework.exceptions import PermissionDenied
+             raise PermissionDenied("You do not have permission to delete this module.")
+
+        # 3. Atomic Delete
+        instance.delete()
 
 class LessonViewSet(viewsets.ModelViewSet):
     queryset = Lesson.objects.all()

@@ -19,23 +19,19 @@ ALLOWED_HOSTS = ['*']
 
 # Application definition
 
-SHARED_APPS = (
-    'django_tenants',  # mandatory
-    'apps.core', # custom tenant model
-    
+SHARED_APPS = [
+    'django_tenants',
+    'apps.core',  # Tenant models
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    
     'rest_framework',
     'corsheaders',
-    'django_elasticsearch_dsl',
-    'polymorphic',
-    # apps.lms REMOVED - now in TENANT_APPS for isolation
-)
+    'apps.admin',  # Superadmin panel
+]
 
 TENANT_APPS = (
     'django.contrib.admin',
@@ -60,10 +56,10 @@ TENANT_MODEL = "core.Client" # app.Model
 TENANT_DOMAIN_MODEL = "core.Domain" # app.Model
 
 MIDDLEWARE = [
-    'django_tenants.middleware.main.TenantMainMiddleware', # Dependency
+    'django_tenants.middleware.main.TenantMainMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
-    'corsheaders.middleware.CorsMiddleware', # CORS
+    'corsheaders.middleware.CorsMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
@@ -201,6 +197,7 @@ CORS_ALLOW_HEADERS = [
     'user-agent',
     'x-csrftoken',
     'x-requested-with',
+    'x-tenant-id',
 ]
 
 # File Upload Configuration
